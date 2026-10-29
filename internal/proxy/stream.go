@@ -102,23 +102,30 @@ func (p *StreamProxy) ServeStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Build Jellyfin URL
-	jellyfinURL := p.buildJellyfinStreamURL(itemID, path, r.URL.RawQuery)
+	jellyfinURL := p.buildJellyfinStreamURL(sessionID.String(), itemID, path, r.URL.RawQuery)
 
 	// Proxy the request
 	p.proxyRequest(w, r, jellyfinURL)
 }
 
-func (p *StreamProxy) buildJellyfinStreamURL(itemID, path, query string) string {
+func (p *StreamProxy) buildJellyfinStreamURL(sessionID, itemID, path, query string) string {
 	baseURL := p.jf.BaseURL()
 
 	params, _ := url.ParseQuery(query)
+
+	// Jellyfin keys transcode jobs (and their output files) by DeviceId and
+	// PlaySessionId. With one shared DeviceId and no PlaySessionId, all
+	// viewers of an item shared one ffmpeg job and restarted it on each
+	// other whenever their positions diverged. Set both per share session,
+	// on every request, overriding whatever the client sends.
+	params.Set("DeviceId", "jfshare-"+sessionID)
+	params.Set("PlaySessionId", sessionID)
 
 	// Handle different path types
 	if strings.HasSuffix(path, ".m3u8") {
 		// HLS manifest
 		if path == "master.m3u8" {
 			params.Set("MediaSourceId", itemID)
-			params.Set("DeviceId", "jfshare-backend")
 			params.Set("VideoCodec", "h264")
 			params.Set("AllowVideoStreamCopy", "false")
 			params.Set("AudioCodec", "aac")

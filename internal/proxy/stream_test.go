@@ -18,7 +18,7 @@ func newTestStreamProxy(baseURL, apiKey string) *StreamProxy {
 func TestBuildJellyfinStreamURL_MasterM3u8(t *testing.T) {
 	proxy := newTestStreamProxy("http://jellyfin:8096", "test-api-key")
 
-	result := proxy.buildJellyfinStreamURL("item-123", "master.m3u8", "")
+	result := proxy.buildJellyfinStreamURL("session-1", "item-123", "master.m3u8", "")
 
 	parsed, err := url.Parse(result)
 	if err != nil {
@@ -33,8 +33,11 @@ func TestBuildJellyfinStreamURL_MasterM3u8(t *testing.T) {
 	if params.Get("MediaSourceId") != "item-123" {
 		t.Errorf("expected MediaSourceId=item-123, got %s", params.Get("MediaSourceId"))
 	}
-	if params.Get("DeviceId") != "jfshare-backend" {
-		t.Errorf("expected DeviceId=jfshare-backend, got %s", params.Get("DeviceId"))
+	if params.Get("DeviceId") != "jfshare-session-1" {
+		t.Errorf("expected DeviceId=jfshare-session-1, got %s", params.Get("DeviceId"))
+	}
+	if params.Get("PlaySessionId") != "session-1" {
+		t.Errorf("expected PlaySessionId=session-1, got %s", params.Get("PlaySessionId"))
 	}
 	if params.Get("VideoCodec") != "h264" {
 		t.Errorf("expected VideoCodec=h264, got %s", params.Get("VideoCodec"))
@@ -50,7 +53,7 @@ func TestBuildJellyfinStreamURL_MasterM3u8(t *testing.T) {
 func TestBuildJellyfinStreamURL_MasterM3u8_WithAudioLanguage(t *testing.T) {
 	proxy := newTestStreamProxy("http://jellyfin:8096", "test-api-key")
 
-	result := proxy.buildJellyfinStreamURL("item-123", "master.m3u8", "AudioLanguage=eng")
+	result := proxy.buildJellyfinStreamURL("session-1", "item-123", "master.m3u8", "AudioLanguage=eng")
 
 	parsed, err := url.Parse(result)
 	if err != nil {
@@ -70,7 +73,7 @@ func TestBuildJellyfinStreamURL_MasterM3u8_WithAudioLanguage(t *testing.T) {
 func TestBuildJellyfinStreamURL_MasterM3u8_WithItemId(t *testing.T) {
 	proxy := newTestStreamProxy("http://jellyfin:8096", "test-api-key")
 
-	result := proxy.buildJellyfinStreamURL("item-123", "master.m3u8", "itemId=episode-456&AudioLanguage=eng")
+	result := proxy.buildJellyfinStreamURL("session-1", "item-123", "master.m3u8", "itemId=episode-456&AudioLanguage=eng")
 
 	parsed, err := url.Parse(result)
 	if err != nil {
@@ -93,7 +96,7 @@ func TestBuildJellyfinStreamURL_MasterM3u8_WithItemId(t *testing.T) {
 func TestBuildJellyfinStreamURL_SubPlaylist(t *testing.T) {
 	proxy := newTestStreamProxy("http://jellyfin:8096", "test-api-key")
 
-	result := proxy.buildJellyfinStreamURL("item-123", "hls1/main/index.m3u8", "SomeParam=value")
+	result := proxy.buildJellyfinStreamURL("session-1", "item-123", "hls1/main/index.m3u8", "SomeParam=value")
 
 	parsed, err := url.Parse(result)
 	if err != nil {
@@ -113,7 +116,7 @@ func TestBuildJellyfinStreamURL_SubPlaylist(t *testing.T) {
 func TestBuildJellyfinStreamURL_TsSegment_RemovesAudioCodec(t *testing.T) {
 	proxy := newTestStreamProxy("http://jellyfin:8096", "test-api-key")
 
-	result := proxy.buildJellyfinStreamURL("item-123", "hls1/main/42.ts", "AudioCodec=m3u8&DeviceId=jfshare-backend")
+	result := proxy.buildJellyfinStreamURL("session-1", "item-123", "hls1/main/42.ts", "AudioCodec=m3u8&DeviceId=jfshare-backend")
 
 	parsed, err := url.Parse(result)
 	if err != nil {
@@ -125,15 +128,18 @@ func TestBuildJellyfinStreamURL_TsSegment_RemovesAudioCodec(t *testing.T) {
 	if params.Get("AudioCodec") != "" {
 		t.Errorf("expected AudioCodec to be removed for .ts segments, got %s", params.Get("AudioCodec"))
 	}
-	if params.Get("DeviceId") != "jfshare-backend" {
-		t.Errorf("expected DeviceId=jfshare-backend, got %s", params.Get("DeviceId"))
+	if params.Get("DeviceId") != "jfshare-session-1" {
+		t.Errorf("expected DeviceId=jfshare-session-1, got %s", params.Get("DeviceId"))
+	}
+	if params.Get("PlaySessionId") != "session-1" {
+		t.Errorf("expected PlaySessionId=session-1, got %s", params.Get("PlaySessionId"))
 	}
 }
 
 func TestBuildJellyfinStreamURL_M4sSegment_RemovesAudioCodec(t *testing.T) {
 	proxy := newTestStreamProxy("http://jellyfin:8096", "test-api-key")
 
-	result := proxy.buildJellyfinStreamURL("item-123", "hls1/main/42.m4s", "AudioCodec=aac")
+	result := proxy.buildJellyfinStreamURL("session-1", "item-123", "hls1/main/42.m4s", "AudioCodec=aac")
 
 	parsed, err := url.Parse(result)
 	if err != nil {
@@ -149,7 +155,7 @@ func TestBuildJellyfinStreamURL_M4sSegment_RemovesAudioCodec(t *testing.T) {
 func TestBuildJellyfinStreamURL_GenericStream(t *testing.T) {
 	proxy := newTestStreamProxy("http://jellyfin:8096", "test-api-key")
 
-	result := proxy.buildJellyfinStreamURL("item-123", "stream", "")
+	result := proxy.buildJellyfinStreamURL("session-1", "item-123", "stream", "")
 
 	parsed, err := url.Parse(result)
 	if err != nil {
@@ -173,7 +179,7 @@ func TestBuildJellyfinStreamURL_MultipleParams(t *testing.T) {
 	proxy := newTestStreamProxy("http://jellyfin:8096", "test-api-key")
 
 	query := "VideoCodec=h264&AllowVideoStreamCopy=false&VideoBitrate=4000000&MaxWidth=1920&MaxHeight=1080&EnableTonemapping=true&AudioLanguage=eng"
-	result := proxy.buildJellyfinStreamURL("item-123", "master.m3u8", query)
+	result := proxy.buildJellyfinStreamURL("session-1", "item-123", "master.m3u8", query)
 
 	parsed, err := url.Parse(result)
 	if err != nil {
