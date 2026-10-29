@@ -101,22 +101,27 @@ func main() {
 		r.Get("/stats", adminHandler.GetStats)
 	})
 
-	// Public API (rate limited)
+	// Public API
 	r.Route("/api/public", func(r chi.Router) {
-		r.Use(httprate.LimitByIP(cfg.RateLimitRequests, cfg.RateLimitWindow))
+		// Rate limited
+		r.Group(func(r chi.Router) {
+			r.Use(httprate.LimitByIP(cfg.RateLimitRequests, cfg.RateLimitWindow))
 
-		r.Get("/shares/{token}", publicHandler.GetShareInfo)
-		r.Post("/shares/{token}/password", publicHandler.ValidatePassword)
-		r.Post("/shares/{token}/play", publicHandler.StartPlayback)
-		r.Get("/shares/{token}/episodes", publicHandler.GetShareEpisodes)
-		r.Post("/shares/{token}/episodes/{episodeId}/play", publicHandler.StartEpisodePlayback)
-		r.Post("/sessions/{sessionId}/heartbeat", publicHandler.Heartbeat)
-		r.Post("/sessions/{sessionId}/finish", publicHandler.FinishPlayback)
+			r.Get("/shares/{token}", publicHandler.GetShareInfo)
+			r.Post("/shares/{token}/password", publicHandler.ValidatePassword)
+			r.Post("/shares/{token}/play", publicHandler.StartPlayback)
+			r.Get("/shares/{token}/episodes", publicHandler.GetShareEpisodes)
+			r.Post("/shares/{token}/episodes/{episodeId}/play", publicHandler.StartEpisodePlayback)
+			r.Post("/sessions/{sessionId}/heartbeat", publicHandler.Heartbeat)
+			r.Post("/sessions/{sessionId}/finish", publicHandler.FinishPlayback)
 
-		// Image proxy
-		r.Get("/images/{token}/{type}", streamProxy.ServeImage)
+			// Image proxy
+			r.Get("/images/{token}/{type}", streamProxy.ServeImage)
+		})
 
-		// Stream proxy (no rate limit for streaming)
+		// Stream proxy (no rate limit for streaming: players fetch HLS
+		// segments in bursts of several per second while buffering, which
+		// blew through the limit and stalled playback, e.g. in VRChat)
 		r.Get("/stream/{sessionId}/*", streamProxy.ServeStream)
 	})
 
