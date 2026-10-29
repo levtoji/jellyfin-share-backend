@@ -16,6 +16,9 @@ import (
 	"github.com/jellyfin-share/jellyfin-share-backend/internal/models"
 )
 
+// How often a stream request refreshes the session heartbeat.
+const streamHeartbeatInterval = 15 * time.Second
+
 type StreamProxy struct {
 	db         *database.DB
 	jf         *jellyfin.Client
@@ -65,6 +68,15 @@ func (p *StreamProxy) ServeStream(w http.ResponseWriter, r *http.Request) {
 		p.db.DecrementConcurrentViewers(r.Context(), session.ShareID)
 		http.Error(w, "session timed out", http.StatusForbidden)
 		return
+	}
+
+	// Fetching the stream counts as a heartbeat. Players opened via /direct
+	// (e.g. VRChat) never call the heartbeat endpoint, so without this their
+	// session timed out mid-playback. Throttled to keep DB writes low.
+	if time.Since(session.LastHeartbeatAt) > streamHeartbeatInterval {
+		if err := p.db.UpdateSessionHeartbeat(r.Context(), sessionID, nil); err != nil {
+			log.Printf("Failed to update heartbeat from stream: %v", err)
+		}
 	}
 
 	// Get the share
