@@ -105,7 +105,7 @@ func (p *StreamProxy) ServeStream(w http.ResponseWriter, r *http.Request) {
 	jellyfinURL := p.buildJellyfinStreamURL(sessionID.String(), itemID, path, r.URL.RawQuery)
 
 	// Proxy the request
-	p.proxyRequest(w, r, jellyfinURL)
+	p.proxyRequest(w, r, jellyfinURL, false)
 }
 
 func (p *StreamProxy) buildJellyfinStreamURL(sessionID, itemID, path, query string) string {
@@ -148,7 +148,10 @@ func (p *StreamProxy) buildJellyfinStreamURL(sessionID, itemID, path, query stri
 	return baseURL + "/Videos/" + itemID + "/stream?" + params.Encode()
 }
 
-func (p *StreamProxy) proxyRequest(w http.ResponseWriter, r *http.Request, targetURL string) {
+// proxyRequest forwards r to targetURL. With cacheable set, successful
+// segment responses are marked public so the VPS cache in front of the
+// tunnel can serve them to every viewer of a shared (live) stream.
+func (p *StreamProxy) proxyRequest(w http.ResponseWriter, r *http.Request, targetURL string, cacheable bool) {
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, targetURL, nil)
 	if err != nil {
 		log.Printf("Failed to create proxy request: %v", err)
@@ -185,8 +188,13 @@ func (p *StreamProxy) proxyRequest(w http.ResponseWriter, r *http.Request, targe
 		}
 	}
 
-	// Set cache control for streaming content
-	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
+	// Only finished segments are cacheable: their content is fixed once
+	// Jellyfin has written them. Playlists and errors are never cached.
+	if cacheable && resp.StatusCode == http.StatusOK && isSegmentPath(targetURL) {
+		w.Header().Set("Cache-Control", "public, max-age=43200")
+	} else {
+		w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
+	}
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	w.WriteHeader(resp.StatusCode)

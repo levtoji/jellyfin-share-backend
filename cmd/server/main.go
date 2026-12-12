@@ -123,6 +123,8 @@ func main() {
 		// segments in bursts of several per second while buffering, which
 		// blew through the limit and stalled playback, e.g. in VRChat)
 		r.Get("/stream/{sessionId}/*", streamProxy.ServeStream)
+		// Watch-party stream for /direct?party= links, see proxy/live.go
+		r.Get("/live/{shareId}/{itemId}/{party}/{sig}/*", streamProxy.ServeLive)
 	})
 
 	// Serve static frontend

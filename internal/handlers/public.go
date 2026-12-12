@@ -15,6 +15,7 @@ import (
 	"github.com/jellyfin-share/jellyfin-share-backend/internal/jellyfin"
 	"github.com/jellyfin-share/jellyfin-share-backend/internal/middleware"
 	"github.com/jellyfin-share/jellyfin-share-backend/internal/models"
+	"github.com/jellyfin-share/jellyfin-share-backend/internal/proxy"
 )
 
 type PublicHandler struct {
@@ -390,17 +391,32 @@ func (h *PublicHandler) StartPlayback(w http.ResponseWriter, r *http.Request) {
 
 	if r.URL.Path == "/direct/"+token {
 		// For Series, resolve the first episode so Jellyfin can stream it
+		itemID := share.JellyfinItemID
 		if share.ItemType == "Series" {
 			seasons, err := h.jf.GetSeriesSeasons(r.Context(), share.JellyfinItemID)
 			if err == nil && len(seasons) > 0 {
 				episodes, err := h.jf.GetSeasonEpisodes(r.Context(), seasons[0].ID)
 				if err == nil && len(episodes) > 0 {
+					itemID = episodes[0].ID
 					playbackURL = playbackURL + "&itemId=" + episodes[0].ID
 				}
 			}
 		}
-		if r.URL.RawQuery != "" {
-			playbackURL = playbackURL + "&" + r.URL.RawQuery
+		// Watch party (opt-in via ?party=<name>): everyone opening the
+		// same party link (e.g. one VRChat instance, players in sync)
+		// shares one transcode and one set of cacheable segment URLs (see
+		// proxy/live.go). Without it, or with ?itemId=, each viewer keeps
+		// their own stream. Different lobbies must use different names,
+		// otherwise they restart the shared transcode on each other.
+		query := r.URL.Query()
+		party := proxy.NormalizeParty(query.Get("party"))
+		query.Del("party")
+		if party != "" && h.cfg.BackendAPIKey != "" && query.Get("itemId") == "" {
+			playbackURL = h.cfg.PublicBaseURL + proxy.LivePath(h.cfg.BackendAPIKey, share.ID, itemID, party) +
+				"?VideoCodec=h264&AllowVideoStreamCopy=false&VideoBitrate=4000000&MaxWidth=1920&MaxHeight=1080&EnableTonemapping=true"
+		}
+		if extra := query.Encode(); extra != "" {
+			playbackURL = playbackURL + "&" + extra
 		}
 		http.Redirect(w, r, playbackURL, http.StatusFound)
 		return

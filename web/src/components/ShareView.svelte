@@ -24,6 +24,8 @@
   let selectedAudioIndex = null;
   let selectedSubtitleIndex = null;
   let copied = false;
+  let partyEnabled = false;
+  let partyName = '';
 
   $: directLinkUrl = (() => {
     let p = [];
@@ -32,6 +34,9 @@
       p.push('SubtitleStreamIndex=' + selectedSubtitleIndex);
       p.push('SubtitleMethod=Encode');
     }
+    // Watch party: everyone with this link shares one stream (one VRChat
+    // lobby, players in sync). Different lobbies need different names.
+    if (partyEnabled) p.push('party=' + encodeURIComponent(partyName.trim() || 'party'));
     return window.location.origin + '/direct/' + token + (p.length ? '?' + p.join('&') : '');
   })();
 
@@ -508,6 +513,16 @@
               </select>
             </div>
           {/if}
+          <div class="party-selector">
+            <label class="party-toggle">
+              <input type="checkbox" bind:checked={partyEnabled} />
+              <span>Watch party (one shared stream)</span>
+            </label>
+            {#if partyEnabled}
+              <input type="text" class="party-name" placeholder="Lobby name, e.g. kino-1" maxlength="32" bind:value={partyName} />
+              <p class="party-hint">Everyone using this link watches the same stream, which saves bandwidth. Use it for one VRChat lobby only and give every other lobby its own name.</p>
+            {/if}
+          </div>
           <div class="direct-link-input-group">
             <input type="text" readonly value={directLinkUrl} class="direct-link-input" on:click={(e) => e.target.select()} />
             <button class="copy-btn" on:click={() => { navigator.clipboard.writeText(directLinkUrl); copied = true; setTimeout(() => copied = false, 2000); }}>
@@ -1266,6 +1281,47 @@
   .direct-link-input-group {
     display: flex;
     gap: 0.5rem;
+  }
+
+  .party-selector {
+    margin-bottom: 0.75rem;
+  }
+
+  .party-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .party-toggle input {
+    accent-color: #00d4ff;
+  }
+
+  .party-name {
+    margin-top: 0.5rem;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.4);
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.85rem;
+  }
+
+  .party-name:focus {
+    outline: none;
+    border-color: rgba(0, 212, 255, 0.5);
+  }
+
+  .party-hint {
+    margin: 0.4rem 0 0;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.75rem;
+    line-height: 1.4;
   }
 
   .direct-link-input {
